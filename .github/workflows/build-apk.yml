@@ -1,0 +1,39 @@
+
+name: Build BLACK METAL APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+
+    container:
+      image: barichello/godot-ci:4.3.0
+
+    steps:
+      - name: Download Project
+        uses: actions/checkout@v4
+
+      - name: Prepare Build
+        run: |
+          mkdir -p BlackMetal/build
+
+      - name: Build APK
+        run: |
+          cd BlackMetal
+          godot --headless --path . \
+            --export-debug "Android" \
+            build/BLACK_METAL.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BLACK-METAL-APK
+          path: BlackMetal/build/BLACK_METAL.apk
+          if-no-files-found: error
+          
