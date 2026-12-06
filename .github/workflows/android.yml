@@ -1,45 +1,60 @@
 
-name: Build BLACK METAL APK
+name: BLACK METAL Android APK
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    name: Build BLACK METAL APK
+    runs-on: ubuntu-24.04
 
     steps:
-      - name: Checkout
+      - name: Download Project
         uses: actions/checkout@v4
 
-      - name: Setup Java
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
 
-      - name: Install Android Packages
+      - name: Install Android SDK Packages
         run: |
-          sdkmanager "platform-tools" \
+          sdkmanager --install \
+            "platform-tools" \
             "platforms;android-34" \
             "build-tools;34.0.0" \
-            "cmdline-tools;latest" \
-            "cmake;3.10.2.4988404" \
             "ndk;23.2.8568313"
 
-      - name: Setup Godot
+      - name: Setup Godot 4.3
         uses: chickensoft-games/setup-godot@v2
         with:
           version: 4.3.0
           use-dotnet: false
           include-templates: true
 
-      - name: Configure Android
+      - name: Verify Project Files
+        run: |
+          test -f BlackMetal/project.godot
+          test -f BlackMetal/export_presets.cfg || {
+            echo "ERROR: export_presets.cfg belum tersedia."
+            exit 1
+          }
+
+      - name: Configure Android Environment
         run: |
           mkdir -p ~/.config/godot
           cat > ~/.config/godot/editor_settings-4.tres <<EOF
@@ -48,15 +63,23 @@ jobs:
           export/android/android_sdk_path = "$ANDROID_HOME"
           EOF
 
-      - name: Import Project
-        run: godot --headless --editor --path BlackMetal --quit
+      - name: Import Godot Project
+        run: |
+          godot --headless \
+            --editor \
+            --path BlackMetal \
+            --quit
 
-      - name: Build APK
+      - name: Build Android APK
         run: |
           mkdir -p BlackMetal/build
-          godot --headless --path BlackMetal \
+
+          godot --headless \
+            --path BlackMetal \
             --export-debug "Android" \
             BlackMetal/build/BLACK_METAL.apk
+
+          test -s BlackMetal/build/BLACK_METAL.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -64,4 +87,5 @@ jobs:
           name: BLACK-METAL-APK
           path: BlackMetal/build/BLACK_METAL.apk
           if-no-files-found: error
+          retention-days: 7
           
