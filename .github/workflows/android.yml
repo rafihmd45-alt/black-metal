@@ -2,33 +2,61 @@
 name: Build BLACK METAL APK
 
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
+  workflow_dispatch:
 
 jobs:
   build:
-    name: Build Android APK
-    runs-on: ubuntu-latest
-
-    container:
-      image: barichello/godot-ci:4.3.0
+    runs-on: ubuntu-22.04
 
     steps:
-      - name: Download Project
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Prepare Build
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android Packages
         run: |
-          mkdir -p BlackMetal/build
+          sdkmanager "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "cmdline-tools;latest" \
+            "cmake;3.10.2.4988404" \
+            "ndk;23.2.8568313"
+
+      - name: Setup Godot
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.3.0
+          use-dotnet: false
+          include-templates: true
+
+      - name: Configure Android
+        run: |
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.tres <<EOF
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          EOF
+
+      - name: Import Project
+        run: godot --headless --editor --path BlackMetal --quit
 
       - name: Build APK
         run: |
-          cd BlackMetal
-          godot --headless --path . \
+          mkdir -p BlackMetal/build
+          godot --headless --path BlackMetal \
             --export-debug "Android" \
-            build/BLACK_METAL.apk
+            BlackMetal/build/BLACK_METAL.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
